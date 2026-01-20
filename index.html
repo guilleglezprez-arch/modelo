@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RotationsManagement</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+body{margin:0;background:#0b0f14;color:#e5e7eb;font-family:system-ui}
+header{padding:12px;border-bottom:1px solid #1f2937}
+h1{margin:0;font-size:20px}
+.controls{text-align:center;margin:12px}
+button{padding:10px 14px;border-radius:12px;border:1px solid #1f2937;background:#0f172a;color:#fff;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:10px}
+.card{background:#121826;border:1px solid #1f2937;border-radius:14px;padding:10px}
+.name{font-weight:900}
+.on{color:#22c55e}
+.bench{color:#94a3b8}
+.row{display:flex;justify-content:space-between;margin-top:6px}
+.lists{border-top:1px solid #1f2937;padding:10px}
+</style>
+</head>
+<body>
+
+<header><h1>RotationsManagement</h1></header>
+
+<div class="controls">
+<button id="toggle">▶ Start / Stop</button>
+<button id="quarterBtn">Quarter: 1</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="lists">
+<h3>⚠️ Cuidado faltas</h3>
+<ul id="trouble"></ul>
+<hr>
+<h3>✅ Bien de faltas</h3>
+<ul id="safe"></ul>
+</div>
+
+<script>
+const MAX_ON=5;
+let running=false,quarter=1;
+let foulLimits={1:2,2:3,3:3,4:4};
+const players=[...Array(12)].map((_,i)=>({
+ name:"Jugador "+(i+1),on:false,fouls:0,court:0,bench:0,last:performance.now()
+}));
+
+function fmt(s){const m=Math.floor(s/60),ss=Math.floor(s%60);return m+":"+String(ss).padStart(2,"0")}
+
+function render(){
+ const g=document.getElementById("grid"); g.innerHTML="";
+ players.forEach(p=>{
+  const c=document.createElement("div"); c.className="card";
+  c.innerHTML=`
+   <div class="name ${p.on?'on':'bench'}">${p.name}</div>
+   <div class="row"><span>🏀 ${fmt(p.court)}</span><button>${p.on?"To bench":"To court"}</button></div>
+   <div class="row"><span>🪑 ${fmt(p.bench)}</span></div>
+   <div class="row">Fouls: ${p.fouls} <button>+</button><button>-</button></div>`;
+  const [move,plus,minus]=c.querySelectorAll("button");
+  move.onclick=()=>{
+    if(!p.on && players.filter(x=>x.on).length>=MAX_ON) return;
+    p.on=!p.on; p.last=performance.now(); render();
+  };
+  plus.onclick=()=>{p.fouls=Math.min(5,p.fouls+1); updateLists();};
+  minus.onclick=()=>{p.fouls=Math.max(0,p.fouls-1); updateLists();};
+  g.appendChild(c);
+ });
+ updateLists();
+}
+
+function updateLists(){
+ const t=document.getElementById("trouble"), s=document.getElementById("safe");
+ t.innerHTML=""; s.innerHTML="";
+ const tr=players.filter(p=>p.fouls>=foulLimits[quarter]).sort((a,b)=>b.fouls-a.fouls);
+ const sa=players.filter(p=>p.fouls<foulLimits[quarter]).sort((a,b)=>b.fouls-a.fouls);
+ tr.forEach(p=>t.innerHTML+=`<li>⚠️ ${p.name} (${p.fouls})</li>`);
+ sa.forEach(p=>s.innerHTML+=`<li>${p.name} (${p.fouls})</li>`);
+}
+
+function tick(now){
+ if(!running) return;
+ players.forEach(p=>{
+  const dt=(now-p.last)/1000; p.last=now;
+  if(p.on) p.court+=dt; else p.bench+=dt;
+ });
+ render();
+ requestAnimationFrame(tick);
+}
+
+document.getElementById("toggle").onclick=()=>{
+ running=!running; players.forEach(p=>p.last=performance.now());
+ if(running) requestAnimationFrame(tick);
+};
+
+document.getElementById("quarterBtn").onclick=()=>{
+ quarter=Math.min(4,quarter+1);
+ document.getElementById("quarterBtn").textContent="Quarter: "+quarter;
+ updateLists();
+};
+
+render();
+</script>
+</body>
+</html>
